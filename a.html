@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buy Flow get countess</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { max-width: 520px; margin: 60px auto; padding: 0 20px; text-align: center; background: #fafafa; }
+    .card { padding: 30px; border-radius: 16px; box-shadow: 0 3px 18px rgba(0,0,0,0.08); background: #fff; }
+    .upload {
+      border: 2px dashed #0078d4;
+      padding: 22px;
+      border-radius: 10px;
+      margin: 20px 0;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.2s;
+    }
+    .upload:hover { background: #f5faff; }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: #0078d4;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.95; }
+    .result { margin-top: 25px; font-size: 18px; font-weight: bold; line-height: 1.6; }
+    .ok { color: #098a54; }
+    .no { color: #d93025; }
+    .tip { color: #666; font-size: 14px; margin-top: 6px; font-weight: 400; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Input SKU</h2>
+
+    <div class="upload" onclick="document.getElementById('file').click()">
+      Upload Excel File
+      <div class="tip">支持 .xlsx，SKU 在第一列</div>
+    </div>
+
+    <input type="file" id="file" accept=".xlsx" style="display:none" />
+    <button onclick="check()">开始查询</button>
+
+    <div class="result" id="res"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    // ==============================================
+    // 在这里填写你的 货号 → 对应金额
+    // ==============================================
+    const skuPriceMap = {
+      "A001": 10,
+      "A002": 20,
+      "A003": 30,
+      "A004": 35,
+      "A005": 40,
+      // 往下继续加你的货号
+    };
+
+    // 领奖规则
+    const RULE_MIN_COUNT = 2;  // 有效货号数量必须 > 2
+    const RULE_MIN_AVG = 30;   // 平均金额必须 > 30
+    // ==============================================
+
+    function check() {
+      const fileInput = document.getElementById("file");
+      const res = document.getElementById("res");
+
+      if (!window.XLSX) {
+        res.textContent = "XLSX 库加载失败，请检查网络或 CDN 是否可用";
+        res.className = "result no";
+        return;
+      }
+
+      if (!fileInput.files.length) {
+        res.textContent = "请先上传 Excel 文件";
+        res.className = "result no";
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+          const userSkus = [];
+          for (const row of rows) {
+            const cell = row[0];
+            if (cell !== null && cell !== undefined) {
+              const sku = String(cell).trim();
+              if (sku) userSkus.push(sku);
+            }
+          }
+
+          let totalCount = 0;
+          let totalAmount = 0;
+
+          for (const sku of userSkus) {
+            if (Object.prototype.hasOwnProperty.call(skuPriceMap, sku)) {
+              totalCount++;
+              totalAmount += Number(skuPriceMap[sku]) || 0;
+            }
+          }
+
+          const avgAmount = totalCount > 0 ? (totalAmount / totalCount) : 0;
+
+          const passCount = totalCount > RULE_MIN_COUNT;
+          const passAvg = avgAmount > RULE_MIN_AVG;
+          const success = passCount && passAvg;
+
+          if (success) {
+            res.innerHTML = `✅ 查询通过<br>Congratulations, you can get Countess`;
+            res.className = "result ok";
+          } else {
+            const reason = [];
+            if (!passCount) reason.push("货号数量不足");
+            if (!passAvg) reason.push("平均金额不足");
+
+            res.innerHTML = `❌ Cannot get Countess<br>${reason.join("，")}`;
+            res.className = "result no";
+          }
+        } catch (err) {
+          console.error(err);
+          res.textContent = "文件格式错误，请上传正确的 Excel 文件";
+          res.className = "result no";
+        }
+      };
+
+      reader.onerror = function () {
+        res.textContent = "文件读取失败";
+        res.className = "result no";
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+</body>
+</html>
